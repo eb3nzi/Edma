@@ -33,7 +33,8 @@ function hold(source){
   }catch{ghost.style.opacity=0}
 }
 function keepGhost(){
-  // The cup that is leaving stays on the table until the next one is ready.
+  // The cup that is leaving stays on the table until the next one is ready. On a slow network there may be no cup yet.
+  if(!onStage)return;
   if(latte)latte.at(99);
   hold(latte?latteCanvas:image);
 }
@@ -395,8 +396,12 @@ translate();syncPage();
 if(latte)whenLost(latteCanvas,()=>{});
 document.documentElement.classList.add('ready');
 // On the café's own site a copy stays on the phone. Inside Claude's preview this is not offered.
-if('serviceWorker' in navigator&&window===window.top&&location.protocol==='https:')addEventListener('load',()=>{
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{
-    if(!navigator.connection?.saveData)setTimeout(()=>r.active.postMessage(menu.map(it=>new URL(thumbFor(picture(it.cup)),location.href).href)),4000);
-  }).catch(()=>{});
-});
+if('serviceWorker' in navigator&&window===window.top&&location.protocol==='https:'){
+  // The thermos and box pictures were replaced. Guests who were here before drop the old ones at once.
+  self.caches?.delete('edma-menu-2').catch(()=>{});
+  addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{
+      if(!navigator.connection?.saveData)setTimeout(()=>r.active.postMessage(menu.map(it=>new URL(thumbFor(picture(it.cup)),location.href).href)),4000);
+    }).catch(()=>{});
+  });
+}

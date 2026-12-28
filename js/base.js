@@ -141,5 +141,5 @@ function effectOf({cup:id,section}){
   return places[id].ice?'ice':'cocoa';
 }
 // The cup of coffee beside the thermos: the middle of its mouth and how wide it is.
-const steamFrom={thermos1:[846,800,100,34],thermos2:[842,849,84,30],thermos3:[844,862,81,28],thermos4:[838,908,69,24]};
+const steamFrom={thermos1:[852,800,106,48],thermos2:[846,844,90,41],thermos3:[850,858,88,40],thermos4:[830,905,72,32]};
 const usesLens=(it=current)=>['sweets','box','thermos'].includes(it.group);

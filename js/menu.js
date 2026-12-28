@@ -73,6 +73,8 @@ const sections = [
       about:['كركديه مثلّج بلون الياقوت وحموضة لطيفة.','Ruby red hibiscus with a gentle tang.']}
   ]},
   {key:'sweets', ar:'الحلويات', en:'Desserts', items:[
+    {cup:'kinder', ar:'كرانشي كيندر', en:'Crunchy Kinder', p:24, fresh:true,
+      about:['كيك شوكولاتة بصوصين ورقائق مقرمشة على الوجه.','Chocolate cake with two sauces and crisp flakes on top.']},
     {cup:'london', ar:'كيكة لندن', en:'London Cake', p:22,
       about:['طبقات كيك شوكولاتة بينها كريمة وكراميل.','Chocolate cake layered with cream and caramel.']},
     {cup:'caramelripple', ar:'كراميل ريبل دارك', en:'Dark Caramel Ripple', p:22,
@@ -133,13 +135,13 @@ const pairs = {hot:'caramelripple', milk:'madrid', drip:'madriddate', cold:'cook
 const advice={
   hot:{strong:['turkish','espresso','drip','today','americano','macchiato','italian'],milk:['flatwhite','spanishhot','cappuccino','latte','cortado','mocha'],none:['hotchoc']},
   cold:{strong:['coldbrew','dripice','iceamericano','alfredo','todayice'],milk:['icespanish','icelatte'],none:['matchacaramel','mojito','matcha','roselle','matchavanilla','icetea']},
-  sweet:{chocolate:['caramelripple','london','blackforest','raspberry','crunchy'],cheese:['madrid','pecan','madriddate','blueberry'],light:['magicbar','cookie','mango','scoop']}
+  sweet:{chocolate:['kinder','caramelripple','london','blackforest','raspberry','crunchy'],cheese:['madrid','pecan','madriddate','blueberry'],light:['magicbar','cookie','mango','scoop']}
 };
 // Other words guests search with.
 const alsoCalled={
   americano:'سوداء امريكي',iceamericano:'سوداء امريكي ايس',coldbrew:'سوداء ايس',drip:'سوداء فلتر v60 في60 مقطره',dripice:'سوداء فلتر v60 في60 ايس مقطره',today:'سوداء فلتر',todayice:'سوداء فلتر ايس',
   mocha:'موكا mocha شوكولاته كاكاو',hotchoc:'شوكولاته كاكاو cocoa',spanishhot:'سبانيش اسباني',icespanish:'سبانيش اسباني ايس',icelatte:'ايس لاتيه',macchiato:'مكيات',icetea:'شاي ايس tea',mojito:'موهيتو نعناع ليمون',
-  roselle:'كركديه hibiscus',matcha:'ماتشا ايس',thermos:'ترمس ترامس',crunchybox:'هديه',boxcocoa:'شوكولاته'
+  roselle:'كركديه hibiscus',matcha:'ماتشا ايس',thermos:'ترمس ترامس',crunchybox:'هديه',kinder:'كندر kinder شوكولاته',boxcocoa:'شوكولاته'
 };
 
 /* Where each drink sits in its photo, in pixels of the 1254 px picture.
@@ -212,4 +214,4 @@ const parts={
   roselle:[['ثلج','Ice',330],['كركديه','Hibiscus',690]]
 };
 // Where a still product sits.
-const stills = {scoop:[610,620,360], mango:[610,610,390], crunchybox:[628,640,560], thermos:[650,640,500]};
+const stills = {scoop:[610,620,360], mango:[610,610,390], crunchybox:[628,640,560], thermos:[650,640,500], box:[645,650,505], boxcocoa:[645,650,505], boxhibiscus:[645,650,505]};

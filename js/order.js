@@ -188,7 +188,7 @@ function card(it){
 }
 const tiles=(list,head='',mark='')=>`<section>${head?`<h3>${mark?icon(mark):''}${head}</h3>`:''}<div class="tiles">${list.map(card).join('')}</div></section>`;
 function results(){
-  const whole=normalize(q.value),parts=wordsOf(q.value),news=()=>tiles(menu.filter(it=>it.fresh).slice(0,4),t('جديد إدما','New at Edma'),'trio');
+  const whole=normalize(q.value),parts=wordsOf(q.value),news=()=>tiles(menu.filter(it=>it.fresh).reverse().slice(0,4),t('جديد إدما','New at Edma'),'trio');
   const inside=menu.filter(it=>(!savedOnly||liked.has(it.cup))&&(!filter||it.group===filter));
   let html='';
   $('#wipe').hidden=!q.value;

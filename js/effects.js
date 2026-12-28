@@ -180,10 +180,10 @@ function coffeeScene(canvas,reduce,above=0){
   let x=0,y=0,dx=0,dy=0,targetX,targetY,grabX,grabY,lastX,lastY,moved=false,life=0;
   let baseAngle=2.55, automatic=0, bare=false;
   // Finishing touch for desserts. The grains land, then give way to the real photo.
-  const cocoa=['#582104','#753110','#361409','#92481b'],crumbs=['#a8662c','#c98a45','#8a4c1c','#e0ad6b'],cinnamon=['#a4521a','#c06a26','#8a3f12','#d18436'];
+  const cocoa=['#582104','#753110','#361409','#92481b'],crumbs=['#a8662c','#c98a45','#8a4c1c','#e0ad6b'],cinnamon=['#a4521a','#c06a26','#8a3f12','#d18436'],wafer=['#7a4323','#915932','#5e3118','#a96c40'];
   const toppings={caramelripple:[640,470,250,120,cocoa],raspberry:[640,470,250,120,cocoa],blackforest:[640,450,230,110,cocoa],crunchy:[620,560,230,230,cocoa],
-    london:[640,560,230,150,cocoa],scoop:[610,430,230,95,crumbs],pecan:[620,470,230,150,crumbs],magicbar:[628,580,290,140,crumbs],spanishhot:[640,325,175,72,cinnamon]};
-  let topping=null,fade=0,home=null,grains=cocoa;
+    london:[640,560,230,150,cocoa],scoop:[610,430,230,95,crumbs],pecan:[620,470,230,150,crumbs],magicbar:[628,580,290,140,crumbs],kinder:[608,440,235,120,wafer,true],spanishhot:[640,325,175,72,cinnamon]};
+  let topping=null,fade=0,home=null,grains=cocoa,chips=false;
   // Once the first grains have settled, the drink belongs to the guest.
   const handOver=()=>{if(topping&&mode==='cocoa'){topping=null;[cx,cy,rx,ry]=home;flakes=[];rest.clearRect(0,0,1254,1254)}};
   const settled=document.createElement('canvas');
@@ -207,7 +207,7 @@ function coffeeScene(canvas,reduce,above=0){
     x=0.38*rx;y=-0.12*ry;
     if(mode==='stir')crema.init(id,cx,cy,rx,ry);
     if(mode==='pour'){x=y=0;brew=fresh();bloom??=coffeeSurface(slurry);bloom.init('drip',cx-2,cy+2,rx*1.16,ry*1.36);kettle.src||='img/art/kettle.webp'}
-    topping=toppings[key]||null;fade=0;home=[cx,cy,rx,ry];grains=topping?topping[4]:cocoa;
+    topping=toppings[key]||null;fade=0;home=[cx,cy,rx,ry];grains=topping?topping[4]:cocoa;chips=!!topping?.[5];
   };
   const gradient=(p0,p1,colors)=>{
     const g=ctx.createLinearGradient(...p0,...p1);
@@ -335,9 +335,15 @@ function coffeeScene(canvas,reduce,above=0){
       const theta=Math.random()*TAU,r=Math.random()**.72*spread;
       const px=u+cos(theta)*r,py=v+sin(theta)*r*ry/rx;
       if((px/rx)**2+(py/ry)**2>.95)continue;
-      flakes.push({x:cx+px,y:cy+py,height:30+Math.random()*150,v:240+Math.random()*350,r:.9+Math.random()**2*4.1,
-        color:grains[i%4]});
+      flakes.push({x:cx+px,y:cy+py,height:30+Math.random()*150,v:240+Math.random()*350,r:chips?3+Math.random()**2*13:.9+Math.random()**2*4.1,
+        color:grains[i%4],turn:Math.random()*TAU});
     }
+  }
+  // A crisp wafer flake: an uneven chip that tumbles on its way down and shows a lit edge.
+  function chip(c,x,y,r,turn,color){
+    const at=(k,l)=>[x+cos(turn+k)*r*l,y+sin(turn+k)*r*l*.66],[a,b,d,e]=[at(0,1),at(1.35,.78),at(2.9,.95),at(4.5,.62)];
+    c.fillStyle=color;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.lineTo(...e);c.fill();
+    c.strokeStyle='#ffdfb84d';c.lineWidth=1.1;c.beginPath();c.moveTo(...d);c.lineTo(...e);c.lineTo(...a);c.stroke();
   }
   function powder(dt){
     // Trace a cocoa heart, then let the guest take over.
@@ -355,10 +361,12 @@ function coffeeScene(canvas,reduce,above=0){
       p.v+=2100*dt;p.height-=p.v*dt;
       if(p.height>0){
         ellipse(ctx,p.x+p.height*.4,p.y+p.height*.5,p.r,p.r,'#451c082b');
-        ellipse(ctx,p.x-p.height*.12,p.y-p.height,p.r*1.2,p.r,p.color);
+        if(chips)chip(ctx,p.x-p.height*.12,p.y-p.height,p.r*1.1,p.turn+p.height*.045,p.color);
+        else ellipse(ctx,p.x-p.height*.12,p.y-p.height,p.r*1.2,p.r,p.color);
       }else{
-        ellipse(rest,p.x+1,p.y+1,p.r*1.1,p.r,'#65300744');
-        ellipse(rest,p.x,p.y,p.r,p.r*.87,p.color);
+        ellipse(rest,p.x+1,p.y+1,p.r*1.1,p.r*(chips?.7:1),'#65300744');
+        if(chips)chip(rest,p.x,p.y,p.r,p.turn,p.color);
+        else ellipse(rest,p.x,p.y,p.r,p.r*.87,p.color);
       }
     }
     flakes=flakes.filter(p=>p.height>0);
@@ -622,7 +630,7 @@ function coffeeScene(canvas,reduce,above=0){
   function start(){
     live=true;previous=0;awake();
     if(!reduce.matches){
-      if(topping){[cx,cy,rx,ry]=topping;life=3;dust(0,0,300,rx*.9)}
+      if(topping){[cx,cy,rx,ry]=topping;life=3;dust(0,0,chips?130:300,rx*.9)}
       if(mode==='cocoa'&&!bare&&!topping)dust(-rx*.49,-ry*.43,160,rx*.35);
       else if(['ice','pour'].includes(mode))impulse();
     }
