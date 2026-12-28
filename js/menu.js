@@ -143,7 +143,8 @@ const alsoCalled={
 };
 
 /* Where each drink sits in its photo, in pixels of the 1254 px picture.
-   top: liquid surface, obj: circle around the product, so that only the table around it moves with the light.
+   top: liquid surface, bed: the ground coffee in the filter, where the water lands, obj: circle around the product, so that only the table around it moves with the light,
+   fold: below 1 the table beyond the right edge is stretched and not mirrored, so that a handle near the edge never shows twice.
    art: the drawing a barista pours, on the surface given in [x, y, radius x, radius y], with milk of this colour. */
 const cupOf = (x,y,rx,ry,more) => ({top:[x,y,rx,ry], obj:[624,600,470], ...more});
 const glassOf = (...top) => ({top, obj:[630,620,470], ice:true});
@@ -162,7 +163,7 @@ const places = {
   spanishhot:{top:[636,330,262,122], obj:[630,620,470]},
   today:{top:[628,450,250,143], obj:[630,650,440]},
   turkish:{top:[641,440,206,176], obj:[640,610,500]},
-  drip:{top:[624,815,262,80], obj:[640,620,500]},
+  drip:{top:[624,815,262,80], bed:[630,266,200,62], obj:[640,620,500], fold:.35},
   dripice:glassOf(626,362,278,131),
   iceamericano:glassOf(626,362,278,131),
   todayice:glassOf(626,362,278,131),
@@ -195,7 +196,7 @@ const layers={
 const parts={
   cortado:[['إسبريسو وحليب دافئ','Espresso and warm milk',745,.645],['رغوة ناعمة','Fine foam',545,.690]],
   spanishhot:[['حليب مكثّف','Condensed milk',870],['حليب','Milk',752],['إسبريسو','Espresso',560],['رغوة الحليب','Milk foam',470]],
-  drip:[['بن مطحون','Ground coffee',222,.60],['قمع وفلتر','Dripper and filter',330,.655],['قهوة مقطّرة','Drip coffee',850,.70]],
+  drip:[['بن مطحون','Ground coffee',300,.555],['قمع وفلتر','Dripper and filter',330,.655],['قهوة مقطّرة','Drip coffee',850,.70]],
   dripice:[['ثلج','Ice',330],['قهوة مقطّرة','Drip coffee',690]],
   todayice:[['ثلج','Ice',330],['قهوة اليوم','Coffee of the day',690]],
   coldbrew:[['ثلج','Ice',372,.735],['قهوة على البارد','Cold-steeped coffee',720,.725]],

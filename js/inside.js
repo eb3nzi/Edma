@@ -7,6 +7,7 @@ in vec2 st;out vec4 o;
 uniform sampler2D was,now,glass,maps;
 uniform vec4 wasCup,nowCup;  // surface of the drink in its own photo
 uniform vec2 kind;           // 1 when that drink is shown as a layered glass
+uniform vec2 fold;           // how the table goes on beyond the right edge of that photo
 uniform float swap,time,sway,level;
 uniform vec3 cam,obj;
 uniform int n;
@@ -90,13 +91,13 @@ vec3 opened(vec2 p){
   res=mix(res,(lum*step(s,L)+step(L,s)<.30?vec3(.80,.63,.42):vec3(.20,.125,.075))*ink,tri*.94);
   return res;
 }
-vec3 plain(sampler2D s,vec2 p){return texture(s,drift(p)).rgb*cloud(p);}
+vec3 plain(sampler2D s,vec2 p,float f){vec2 q=drift(p);if(q.x>1.)q.x=1.-(q.x-1.)*f;return texture(s,q).rgb*cloud(p);}
 void main(){
   vec2 p=(st-.5)/cam.z+cam.xy;
   vec3 a=vec3(0.),b=vec3(0.);
   bool one=kind.x>.5&&kind.y>.5;
   if(one)a=b=opened(p);
-  else{if(swap<1.)a=kind.x>.5?opened(p):plain(was,p);if(swap>0.)b=kind.y>.5?opened(p):plain(now,p);}
+  else{if(swap<1.)a=kind.x>.5?opened(p):plain(was,p,fold.x);if(swap>0.)b=kind.y>.5?opened(p):plain(now,p,fold.y);}
   o=vec4(mix(a,b,swap)+(hash(st*913.+time)-.5)*.018,1.);
 }`;
 const inside=(()=>{
@@ -136,7 +137,7 @@ const inside=(()=>{
     while(out.length<5)out.push({...out.at(-1),from:1.2,to:1.2,ghost:true});
     return out;
   }
-  function side(id,img){const p=placeOf(picture(id));return {id,img,cup:(p.surface||p.top||[627,610,240,240]).map(v=>v/1254),obj:(p.obj||[627,610,520]).map(v=>v/1254),list:recipe(id)}}
+  function side(id,img){const p=placeOf(picture(id));return {id,img,cup:(p.surface||p.top||[627,610,240,240]).map(v=>v/1254),obj:(p.obj||[627,610,520]).map(v=>v/1254),fold:p.fold||1,list:recipe(id)}}
   const blend=()=>{
     const {from,to,k}=state,a=from?.list,b=to.list;
     if(!b)return a;if(!a)return b;
@@ -151,7 +152,7 @@ const inside=(()=>{
     gl.uniform1f(u.time,clock);gl.uniform1f(u.sway,reduced.matches?0:1);gl.uniform1f(u.swap,s.from?e:1);gl.uniform1f(u.level,s.level);
     gl.uniform3f(u.cam,mix(.5,view[0],l),mix(.5,view[1],l),mix(1,view[2],l));
     gl.uniform3fv(u.obj,s.to.list?[.508,.50,.42]:s.to.obj);gl.uniform4fv(u.wasCup,from.cup);gl.uniform4fv(u.nowCup,s.to.cup);
-    gl.uniform2f(u.kind,from.list&&!from.top?1:0,s.to.list?1:0);
+    gl.uniform2f(u.kind,from.list&&!from.top?1:0,s.to.list?1:0);gl.uniform2f(u.fold,from.fold,s.to.fold);
     if(list){
       gl.uniform1i(u.n,5);
       gl.uniform4fv(u['tone[0]'],list.flatMap(r=>[...r.tone,r.foam]));gl.uniform2fv(u['rim[0]'],list.flatMap(r=>[r.from,r.soft]));

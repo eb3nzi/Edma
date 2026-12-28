@@ -12,13 +12,14 @@ function coffeeSurface(ctx){
   sheet.width=sheet.height=N;
   const pen=sheet.getContext('2d'),frame=pen.createImageData(N,N),rgba=frame.data;
   const bubbles=[];
-  let time=0,spin=0,seed=25,dark=false,ramp;
+  let time=0,spin=0,seed=25,dark=false,ramp,stale=true,grit=1;
   let centerX,centerY,radiusX,radiusY;
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   // Colors sampled from the two coffees, with darker tones where the foam parts.
   const palettes={
     espresso:[[116,43,1],[165,62,1],[186,76,1],[207,96,2],[219,112,4],[228,124,9],[236,135,16],[243,149,31],[251,172,65]],
-    americano:[[5,1,0],[8,2,0],[12,4,1],[15,6,1],[22,9,2],[38,17,5],[63,31,10],[107,57,20],[175,99,41]]
+    americano:[[5,1,0],[8,2,0],[12,4,1],[15,6,1],[22,9,2],[38,17,5],[63,31,10],[107,57,20],[175,99,41]],
+    drip:[[48,20,8],[78,38,18],[108,58,30],[137,80,45],[163,103,62],[186,125,79],[206,147,98],[223,170,120],[238,197,151]]
   };
   const grain=Float32Array.from({length:area},()=>rand()*.112-.056);
   function tintTable(colors){
@@ -34,10 +35,10 @@ function coffeeSurface(ctx){
     return (a[k]+(a[k+1]-a[k])*u)*(1-v)+(a[k+N]+(a[k+N+1]-a[k+N])*u)*v;
   }
   function init(id,x0,y0,rx,ry){
-    dark=id==='americano';
+    dark=id==='americano';grit=id==='drip'?1.9:1; // Ground coffee floats in it.
     ramp=tintTable(palettes[id]);
     centerX=x0;centerY=y0;radiusX=rx;radiusY=ry;
-    time=0;spin=.48;seed=25;
+    time=0;spin=.48;seed=25;stale=true;
     for(let j=0,k=0;j<N;j++)for(let i=0;i<N;i++,k++){
       const x=(i+.5)/R-1,y=(j+.5)/R-1,d=x*x+y*y;
       r2[k]=d;
@@ -45,14 +46,14 @@ function coffeeSurface(ctx){
       const wave=sin(a*2+7*r+x+1.26*sin(3.3*y-2.7*x));
       const strand=sin(a*3+12*r+2.5*cos(x*5+1.9*y)+.48*sin(20*y+6*x));
       foam[k]=.49+.235*wave+.108*strand+.046*sin(14*x+12*y+strand*4)+.22*(rand()-.5);
-      edge[k]=smooth((.965-r)*6.5)*(dark?.84:.78);
+      edge[k]=smooth((.965-r)*6.5)*(dark?.84:grit>1?.96:.78);
       shade[k]=1-.24*smooth((-.78*x-.63*y-.48)*2.8)-.03*y;
       rgba[k*4+3]=Math.round(255*edge[k]);
     }
     bubbles.length=0;
-    for(let i=0;i<(dark?370:1550);i++){
+    for(let i=0;i<(dark?370:grit>1?900:1550);i++){
       const a=rand()*PI*2,r=.946*sqrt(dark?.48+.52*rand():rand());
-      bubbles.push({x:r*cos(a),y:r*sin(a),size:i<(dark?30:78)?1.15+rand()**2*2.1:.31+rand()*.87,
+      bubbles.push({x:r*cos(a),y:r*sin(a),size:i<(dark?30:grit>1?0:78)?1.15+rand()**2*2.1:grit*(.31+rand()*.87),
         period:3+rand()*6,age:rand(),phase:rand()*6.28,bright:rand()>.7});
     }
   }
@@ -133,8 +134,8 @@ function coffeeSurface(ctx){
 
   }
   function draw(dt,x,y,dx,dy){
-    if(dt>0)advance(min(dt,.06),x/radiusX,y/radiusY,dx/radiusX,dy/radiusY);
-    for(let k=0;k<area;k++){
+    if(dt>0){advance(min(dt,.06),x/radiusX,y/radiusY,dx/radiusX,dy/radiusY);stale=true}
+    if(stale)for(let k=0;k<area;k++){
       if(!edge[k])continue;
       const i=k*4,v=foam[k];
       const pigment=ramp[clamp(.016+v*.98)*255|0];
@@ -142,15 +143,16 @@ function coffeeSurface(ctx){
       const shine=shade[k]+slope+grain[k];
       rgba[i]=pigment[0]*shine;rgba[i+1]=pigment[1]*shine;rgba[i+2]=pigment[2]*shine;
     }
-    pen.putImageData(frame,0,0);
+    if(stale)pen.putImageData(frame,0,0);
+    stale=false;
     ctx.save();ctx.translate(centerX,centerY);ctx.scale(radiusX/205,radiusY/205);
     ctx.beginPath();ctx.arc(0,0,205,0,PI*2);ctx.clip();
     ctx.drawImage(sheet,-207,-207,414,414);
     for(const p of bubbles){
       const x=p.x*207,y=p.y*207,r=p.size*(.87+.13*sin(time*2+p.phase));
       const alpha=min(1,p.age*9,(1-p.age)*8)*clamp((.939-p.x*p.x-p.y*p.y)*9);
-      if(r<1.16){
-        ctx.fillStyle=p.bright?(dark?'#b27539':'#ffd57c'):(dark?'#120500':'#5e1a01');ctx.globalAlpha=alpha*(dark?.39:.58);
+      if(r<1.16*grit){
+        ctx.fillStyle=p.bright?(dark?'#b27539':grit>1?'#e6bd8c':'#ffd57c'):(dark?'#120500':grit>1?'#3f1c0a':'#5e1a01');ctx.globalAlpha=alpha*(dark?.39:grit>1?.46:.58);
         ctx.fillRect(x,y,r*1.6,r*1.48);
       }else{
         ctx.globalAlpha=alpha*.7;
@@ -197,12 +199,14 @@ function coffeeScene(canvas,reduce,above=0){
     elapsed=0;life=0;boost=0;automatic=0;angle=-.3;speed=0;flakes=[];drops=[];ice=[];dx=dy=0;
     id=key==='italian'?'americano':key;
     mode=effect;
-    [cx,cy,rx,ry]=place||[627,610,300,220];
+    // Water goes into the filter, not onto the finished coffee below it.
+    [cx,cy,rx,ry]=mode==='pour'&&places[key]?.bed||place||[627,610,300,220];
     // Italian coffee keeps its ring of crema, so only the dark center moves.
     if(key==='italian'){rx*=.74;ry*=.74}
     else if(mode==='stir'){rx*=.965;ry*=.965}
     x=0.38*rx;y=-0.12*ry;
     if(mode==='stir')crema.init(id,cx,cy,rx,ry);
+    if(mode==='pour'){x=y=0;brew=fresh();bloom??=coffeeSurface(slurry);bloom.init('drip',cx-2,cy+2,rx*1.16,ry*1.36);kettle.src||='img/art/kettle.webp'}
     topping=toppings[key]||null;fade=0;home=[cx,cy,rx,ry];grains=topping?topping[4]:cocoa;
   };
   const gradient=(p0,p1,colors)=>{
@@ -425,21 +429,144 @@ function coffeeScene(canvas,reduce,above=0){
       ellipse(ctx,p.x-p.r*.27,p.y-p.z-p.r*.46,p.r*.44,p.r*.48,'#fffcea');
     });drops=drops.filter(p=>p.z>=0);
   }
-  function pour(){
-    const u=(pressing?targetX:90*cos(elapsed*4)),v=(pressing?targetY:ry*.38*sin(elapsed*4));
-    const px=cx+u,py=cy+v;
-    if(life>0||pressing){
-      ctx.save();
-      ctx.lineWidth=17;ctx.strokeStyle=gradient([0,-above],[0,py],[[0,'#98541900'],[.15,'#95501892'],[1,'#4f270e']]);
-      ctx.beginPath();ctx.moveTo(px-95-above*.12,-above);ctx.quadraticCurveTo(px,py*.22-above*.6,px,py);ctx.stroke();
-      ctx.lineWidth=4;ctx.strokeStyle='#fff3ce9e';ctx.stroke();ctx.restore();
-      ctx.save();disk();
-      for(let j=0;j<3;j++){
-        const p=(elapsed*1.9+j/3)%1;
-        ctx.globalAlpha=1-p;ctx.strokeStyle='#ffe6b599';ctx.lineWidth=4;
-        ctx.beginPath();ctx.ellipse(px,py,p*160+3,p*65+2,0,0,TAU);ctx.stroke();
-      }ctx.restore();
+  /* Pour over. The kettle circles above the filter, the ground coffee swells under the water, and the coffee runs out below into the jug.
+     Measured on the photo of the drip coffee: the outlet of the cone, the surface in the jug and the mark on its glass. */
+  const outlet=[621,607],surface=832,behindMark=new Path2D('M0 0H1254V1254H0ZM587 757H661L624 824Z');
+  // One picture: the neck of the kettle, with its tip at [25, 69], and under it the exact outline of the ground coffee, [404, 180] on the photo.
+  const kettle=new Image(),neck=[665,182],grounds=[404,180,452,164],dish=document.createElement('canvas');
+  [dish.width,dish.height]=grounds.slice(2);
+  const slurry=dish.getContext('2d');let bloom=null;
+  const HIGH=168,V0=420,G=9800,FALL=(sqrt(V0*V0+2*G*HIGH)-V0)/G; // The water needs FALL seconds from the kettle to the bed.
+  const fresh=()=>({start:-1,hand:false,until:0,here:0,tilt:1,on:-1,off:-1,flow:false,level:0,through:0,wait:0,painted:false,next:0,past:[],foam:[],drops:[],rings:[]});
+  let brew=fresh();
+  // The barista's hand: from the middle outward and back, three calm turns.
+  const circle=t=>{const p=clamp01((t-.8)/5),r=.58*sin(p*Math.PI)**.85,a=-1.9+p*TAU*3;return [rx*r*cos(a),ry*r*sin(a)]};
+  function pour(dt){
+    const b=brew,t=elapsed-b.start;
+    if(!kettle.complete&&elapsed<2.5&&!b.hand){b.start+=dt;life=.2;return} // The first pour waits for the kettle.
+    const alone=!b.hand&&b.start>=0&&t<5.95,wanted=pressing||elapsed<b.until||alone&&t>.5;
+    const near=pressing||elapsed<b.until+.4||!b.hand&&b.start>=0&&t<6.3;
+    b.here=clamp01(b.here+(near?dt/(b.hand?.4:.6):-dt/.75));
+    if(wanted&&b.here>.8&&!b.flow){b.flow=true;b.on=elapsed}
+    if(!wanted&&b.flow){b.flow=false;b.off=elapsed}
+    b.tilt+=((b.flow?0:1)-b.tilt)*(1-exp(-dt*7));
+    // The hand has some weight, so it never jerks.
+    if(!b.hand)[targetX,targetY]=circle(t);
+    const k=pressing?15:19;
+    for(let j=0;j<4;j++){
+      dx+=(k*k*(targetX-x)-2*k*dx)*dt/4;dy+=(k*k*(targetY-y)-2*k*dy)*dt/4;
+      x+=dx*dt/4;y+=dy*dt/4;
     }
+    b.past.push([elapsed,x,y,dx,dy]);while(b.past.length>2&&b.past[1][0]<elapsed-FALL)b.past.shift();
+    // Every drop keeps the place and the speed it had when it left the kettle, which bends the stream the way water bends.
+    const was=s=>{let i=b.past.length-1;while(i>0&&b.past[i][0]>s)i--;const p=b.past[i],q=b.past[i+1]||p,m=q===p?0:clamp01((s-p[0])/(q[0]-p[0]));return p.map((v,j)=>v+(q[j]-v)*m)};
+    const from=b.flow?0:elapsed-b.off,to=b.on<0?-1:Math.min(FALL,elapsed-b.on),stream=[];
+    if(to>from)for(let i=0;i<=20;i++){
+      const age=from+(to-from)*i/20,s=elapsed-age,[,u,v,du,dv]=was(s);
+      stream.push([cx+u+du*age*.9,cy+v+dv*age*.9-HIGH+V0*age+G*age*age/2,8.4*(V0/(V0+G*age))**.29*(1+.07*sin(s*70)+.05*sin(s*113+2)),s]);
+    }
+    if(b.flow&&stream.length&&!kettle.naturalWidth)stream.unshift([stream[0][0],-above-9,8.4,elapsed]); // Without its picture the water comes from above.
+    const lands=to>=FALL&&from<FALL,end=stream.at(-1);
+    b.level=clamp01(b.level+(lands?(1-b.level)*.95:-.27)*dt);
+    b.through+=((b.level>.1?b.level:0)-b.through)*(1-exp(-dt*1.15));
+    if(b.level>0&&kettle.naturalWidth)bed(dt,lands?end:null);
+    ctx.save();ctx.clip(behindMark,'evenodd');runOut(dt);ctx.restore();
+    if(stream.length)falling(stream,lands);
+    if(b.here>0&&kettle.naturalWidth){
+      const away=(1-b.here)**3;
+      ctx.save();ctx.globalAlpha=Math.min(1,b.here*6);
+      ctx.translate(cx+x+away*280,cy+y-HIGH-away*170-b.tilt*7);ctx.rotate(b.tilt*.075+away*.2);
+      ctx.drawImage(kettle,0,0,...neck,-25,-69,...neck);ctx.restore();
+    }
+    if(b.here||b.level||b.through>.015||b.drops.length||b.rings.length)life=.2;
+  }
+  // A low wave: the side toward the window is light, the other side is dark.
+  function ripple(c,x,y,a,b,seen,light,dark){
+    c.globalAlpha=seen;
+    c.strokeStyle=dark;c.beginPath();c.ellipse(x+.8,y+1.4,a,b,0,-.5,2.3);c.stroke();
+    c.strokeStyle=light;c.beginPath();c.ellipse(x,y,a,b,0,2.5,5.5);c.stroke();
+    c.beginPath();c.ellipse(x-.5,y-.9,a,b,0,.1,1.7);c.stroke();
+  }
+  // The coffee bed. The water lifts the grounds into a turning foam, and the foam sinks again once the water has run through.
+  function bed(dt,land){
+    brew.wait+=dt;
+    if(brew.wait>.03||!brew.painted){swell(brew.wait,land);brew.wait=0;brew.painted=true} // Half as often as the water above it.
+    ctx.globalAlpha=Math.min(1,brew.level*2.6);ctx.drawImage(dish,grounds[0],grounds[1]);ctx.globalAlpha=1;
+  }
+  function swell(dt,land){
+    const b=brew,c=slurry,up=b.level,size=.95+.05*up,middle=cy+5-7*up;
+    c.clearRect(0,0,dish.width,dish.height);
+    c.save();c.translate(-grounds[0],-grounds[1]);
+    c.save();c.translate(cx,middle);c.scale(size,size);c.translate(-cx,-cy);
+    bloom.draw(dt,land?land[0]-cx:0,land?land[1]-cy:0,land?dx*.5:0,land?dy*.5:0);
+    c.restore();
+    if(land&&b.foam.length<64&&Math.random()<dt*46){
+      const near=Math.random()<.7,u=(near?(land[0]-cx)/rx:0)+(Math.random()-.5)*(near?.36:1.6),v=(near?(land[1]-cy)/ry:0)+(Math.random()-.5)*(near?.5:1.6);
+      if(u*u+v*v<.8)b.foam.push({a:atan2(v,u),r:hypot(u,v),size:1.5+Math.random()**3*5,age:0,life:.5+Math.random()*2.4});
+    }
+    for(const p of b.foam){
+      p.age+=dt;p.a+=dt*(land?1.25:.35)*(1.15-p.r);
+      const s=p.size*Math.min(1,p.age*5),px=cx+rx*p.r*cos(p.a),py=middle+ry*p.r*sin(p.a);
+      c.globalAlpha=Math.min(.9,(p.life-p.age)*9);
+      ellipse(c,px+s*.1,py+s*.14,s,s*.84,'#5a2f1580');ellipse(c,px,py,s*.92,s*.78,'#d3a26f');ellipse(c,px+s*.1,py+s*.12,s*.66,s*.52,'#a56c3f');
+      ellipse(c,px-s*.3,py-s*.28,s*.24,s*.18,'#fff1d8');
+    }
+    b.foam=b.foam.filter(p=>p.age<p.life);
+    if(land){
+      const [lx,ly]=land;
+      for(let j=0;j<3;j++){const p=(elapsed*1.25+j/3)%1;c.lineWidth=3.4-2*p;ripple(c,lx,ly,14+p*92,4.5+p*29,(1-p)*Math.min(1,p*6)*.42,'#ffe3b8','#3a1a0a')}
+      // The water digs a small dark hollow and whips up fine bubbles around it.
+      c.save();c.globalAlpha=1;c.translate(lx,ly);c.scale(1,.36);
+      const hollow=c.createRadialGradient(0,0,3,0,0,36);hollow.addColorStop(0,'#2b1005c4');hollow.addColorStop(.45,'#4a221088');hollow.addColorStop(1,'#6b381c00');
+      c.fillStyle=hollow;c.fillRect(-36,-36,72,72);c.restore();
+      const beat=elapsed*22|0;
+      for(let j=0;j<18;j++){
+        const a=j*2.399+beat*1.31,q=.5+.5*sin(j*12.9+beat*4.7),s=1.1+1.5*(.5+.5*sin(j*7.3+beat*2.1));
+        c.globalAlpha=.85-.4*q;ellipse(c,lx+cos(a)*(9+17*q),ly+1+sin(a)*(3.4+6*q),s,s*.8,j%3?'#f6e0bd':'#c4905c');
+      }
+    }
+    // Only where there is ground coffee in the photo.
+    c.globalAlpha=1;c.globalCompositeOperation='destination-in';c.drawImage(kettle,0,neck[1],grounds[2],grounds[3],...grounds);
+    c.restore();
+  }
+  // Below the cone: first single drops, then a thread, and single drops again at the end.
+  function runOut(dt){
+    const b=brew,[px,py]=outlet,thread=clamp01((b.through-.4)/.25);
+    b.next-=dt;
+    if(b.through>.05&&b.next<=0){b.next=.12+(1-b.through)**4;b.drops.push({y:py,v:70})}
+    if(thread){
+      ctx.globalAlpha=thread;ctx.beginPath();ctx.moveTo(px,py);
+      for(let y=py+25;y<=surface;y+=25)ctx.lineTo(px+sin(elapsed*11-y*.045)*.7*(y-py)/225,y);
+      // The thick rim of the jug and its misted glass stand in front of it.
+      ctx.strokeStyle=gradient([0,py],[0,surface],[[0,'#33150ae6'],[.035,'#33150ae6'],[.05,'#33150a50'],[.165,'#33150a50'],[.18,'#5d3018b8'],[.6,'#552a14c8'],[1,'#2a0f06c8']]);
+      ctx.lineWidth=1.7+1.3*b.through;ctx.stroke();ctx.globalAlpha=1;
+    }
+    for(const p of b.drops){
+      p.v+=5200*dt;p.y+=p.v*dt;
+      if(p.y>=surface){b.rings.push({age:0});continue}
+      ctx.globalAlpha=(1-thread)*(p.y>614&&p.y<647?.35:.88);
+      ellipse(ctx,px,p.y,2.7,3+p.v*.0032,'#40200f');ellipse(ctx,px-.9,p.y-1,.8,1.5,'#d79a5c');
+    }
+    b.drops=b.drops.filter(p=>p.y<surface);
+    for(const p of b.rings){
+      p.age+=dt;const q=p.age/1.15;if(q>=1)continue;
+      ctx.lineWidth=2.4-1.4*q;ripple(ctx,px,surface,4+q*88,1.3+q*22,(1-q)**2*.42,'#efcb9a','#160802');
+    }
+    b.rings=b.rings.filter(p=>p.age<1.15);ctx.globalAlpha=1;
+  }
+  // Clear water: its edges bend the light and turn darker, the side of the window shines.
+  function falling(stream,lands){
+    const ribbon=(shift,half,paint,beat=0)=>{
+      const h=p=>p[2]*half*(1+beat*sin(p[3]*97));
+      ctx.beginPath();stream.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0]+p[2]*shift-h(p),p[1]));
+      for(let i=stream.length;i--;){const p=stream[i];ctx.lineTo(p[0]+p[2]*shift+h(p),p[1])}
+      ctx.closePath();ctx.fillStyle=paint;ctx.fill();
+    };
+    const tone=gradient([0,cy-HIGH],[0,cy+ry*.6],[[0,'#c4aa88b8'],[.5,'#c9b092b0'],[.72,'#a3754e9c'],[1,'#8f5d3896']]);
+    ribbon(0,1,tone);
+    if(!lands){const p=stream.at(-1);ellipse(ctx,p[0],p[1],p[2]*1.12,p[2]*1.7,tone)}
+    ribbon(-.88,.12,'#7a55347a');ribbon(.86,.15,'#5f3d2396');
+    ribbon(-.34,.25,'#fffdf7f0',.35);ribbon(.36,.10,'#fff6e59c',.5);
   }
   // Diffuse vapor rises above the drink and dissipates at the rim.
   const vapor=document.createElement('canvas');
@@ -457,7 +584,7 @@ function coffeeScene(canvas,reduce,above=0){
         const w=22+z*11+t*29;
         const x=cx+cos(i*17)*rx*.41+sin(phase*1.6)*26+sin(phase*.7)*21;
         const y=cy+ry*.24-t*268-z*154;
-        ctx.globalAlpha=sin(t*Math.PI)*sin(z*Math.PI)*.023*calm;
+        ctx.globalAlpha=sin(t*Math.PI)*sin(z*Math.PI)*.023*calm*(1+brew.level);
         ctx.drawImage(vapor,x-w,y-1.23*w,w*2,w*2.46);
       }
     }
@@ -466,8 +593,8 @@ function coffeeScene(canvas,reduce,above=0){
   function frame(ms){
     request=0;
     if(!live||paused||document.hidden)return;
-    // Limit the two fluid simulations to 30 Hz on high-refresh phones.
-    if(mode==='stir'&&previous&&ms-previous<30){request=requestAnimationFrame(frame);return}
+    // Limit the two fluid simulations to 30 Hz, and the pour to 60 Hz, on high-refresh phones.
+    if(previous&&ms-previous<({stir:30,pour:12}[mode]||0)){request=requestAnimationFrame(frame);return}
     const dt=previous?Math.min(.045,(ms-previous)/1000):0;
     calm=clamp01((restAt-ms)/3500);
     previous=ms;elapsed+=dt;life=Math.max(0,life-dt);boost*=exp(-dt*2.3);
@@ -475,7 +602,7 @@ function coffeeScene(canvas,reduce,above=0){
     if(mode==='stir')coffee(dt);
     if(mode==='cocoa'||mode==='topping')powder(dt);
     if(mode==='ice')cold(dt);
-    if(mode==='pour')pour();
+    if(mode==='pour')pour(dt);
     if(drops.length)water(dt);
     const hot=!above&&['cocoa','pour','stir','steam'].includes(mode); // The full-screen pages make their own steam.
     if(hot)steam();
@@ -488,6 +615,7 @@ function coffeeScene(canvas,reduce,above=0){
     handOver();awake();
     boost=1;life=2.5;
     if(mode==='ice')dropIce(0,0);
+    if(mode==='pour'&&(brew.hand||brew.start<0||elapsed-brew.start>6)){brew.hand=false;brew.start=elapsed}
     if(mode==='cocoa')dust(0,0,220,rx*.81);
     wake();
   }
@@ -500,11 +628,18 @@ function coffeeScene(canvas,reduce,above=0){
     }
     wake();
   }
+  // Where a finger leads the drink. Water follows it from anywhere on the picture, but always lands inside the filter.
+  function aim(mx,my){
+    if(mode!=='pour')return local(mx,my,mode==='ice'?.56:.94);
+    const v=Math.max(-.42,Math.min(.42,(my-cy)/ry)),w=sqrt(.42-v*v);
+    return [Math.max(-w,Math.min(w,(mx-cx)/rx))*rx,v*ry];
+  }
   function press(mx,my){
     if(!live)return;
     awake();handOver();automatic=0;pressing=true;moved=false;life=2.5;
     lastX=mx;lastY=my;
-    [targetX,targetY]=local(mx,my,mode==='ice'?.56:.94);
+    [targetX,targetY]=aim(mx,my);
+    if(mode==='pour'){brew.hand=true;brew.until=elapsed+1.2}
     if(mode==='stir'){
       const onGrip=hypot(mx-cx,my-cy)>rx;
       grabX=onGrip?mx-cx-x:0;grabY=onGrip?my-cy-y:0;
@@ -522,7 +657,7 @@ function coffeeScene(canvas,reduce,above=0){
       [targetX,targetY]=local(mx-grabX,my-grabY,.71);
       angle=atan2(targetY,targetX);
     }else{
-      const [u,v]=local(mx,my);
+      const [u,v]=aim(mx,my);
       if(mode==='cocoa'){
         const count=Math.min(18,Math.ceil(hypot(targetX-u,targetY-v)/7));
         for(let j=1;j<=count;j++)dust(targetX+(u-targetX)*j/count,targetY+(v-targetY)*j/count,11,18);
@@ -533,7 +668,7 @@ function coffeeScene(canvas,reduce,above=0){
   function release(){
     pressing=false;awake();
     if(mode==='stir'){boost=moved?.5:1.45;angle=atan2(y,x)}
-    if(mode==='pour')life=.38;
+    if(mode==='pour')brew.until=Math.max(brew.until,elapsed+.12);
     wake();
   }
   document.addEventListener('visibilitychange',wake);
@@ -549,7 +684,7 @@ function coffeeScene(canvas,reduce,above=0){
   // Leave the glass to the pour.
   function halt(){
     live=false;pressing=false;cancelAnimationFrame(request);request=0;
-    automatic=0;flakes=[];drops=[];ice=[];life=0;
+    automatic=0;flakes=[];drops=[];ice=[];life=0;brew=fresh();
     rest.clearRect(0,0,1254,1254);ctx.clearRect(0,-above,1254,1254+above);
   }
   return {setup,start,halt,impulse,press,move,release,clear,pause,get effect(){return mode},get middle(){return [cx,cy]}};

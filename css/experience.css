@@ -8,6 +8,8 @@
 #art:is([data-effect=topping],[data-effect=none]){inset:-2.5%}
 #art[data-effect=steam]{inset:-1%}
 #art[data-effect=pour]{inset:1.5%}
+/* This photo is a little smaller than the window. The same paper continues behind its edge. */
+#art[data-effect=pour]::before{content:'';position:absolute;inset:-2.5%;z-index:-1;background:url("../img/drip.webp") center/cover}
 #art[data-group=thermos],#art[data-group=box]{inset:-1%}
 #art:is([data-effect=topping],[data-effect=none],[data-group=thermos]) #touch{inset:9%;cursor:zoom-in}
 #art[data-effect=steam] #touch{inset:16% 25%;cursor:pointer}
