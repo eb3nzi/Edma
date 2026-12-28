@@ -1,0 +1,17 @@
+{
+  "name": "منيو إدما",
+  "short_name": "إدما",
+  "description": "منيو إدما للقهوة المختصة في الشملي، حائل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#170e0b",
+  "theme_color": "#211410",
+  "icons": [
+    {"src": "img/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "img/brand/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "img/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
